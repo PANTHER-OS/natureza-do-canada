@@ -119,6 +119,7 @@ svg{display:block}
  #body.vin-fwd .list>li:nth-child(-n+14),#body.vin-fade .list>li:nth-child(-n+14){animation:vinU .32s ease both;animation-delay:calc(var(--i,0)*18ms)}
  #body .wxc.pop{animation:vinU .35s ease both}
  #body .list>li.new:nth-child(-n+14){animation:vinU .26s ease both}
+ .th.thin{animation:fadeIn .35s ease}
  .lpop.open{animation:popIn .2s cubic-bezier(.2,.8,.2,1);transform-origin:0 100%}
  .modal:not([hidden]){animation:fadeIn .2s ease}
  .modal:not([hidden])>div{animation:popIn .26s cubic-bezier(.2,.8,.2,1)}
@@ -388,7 +389,7 @@ function renderPins(){if(!E)return;pinH.forEach(h=>h.remove());pinH=[];
  if(z>=8.5)groups=vis.map(p=>({m:[p]}));
  else{const R=isMob()?36:40;groups=[];for(const p of vis){const xy=E.project(p.ll);let g=null;for(const c of groups){if(Math.hypot(c.x-xy[0],c.y-xy[1])<R){g=c;break}}if(g)g.m.push(p);else groups.push({x:xy[0],y:xy[1],m:[p]})}}
  for(const g of groups){if(g.m.length===1||g.m.some(p=>p.i===S.place)){for(const p of g.m){const el=pinEl(p);
-     pinH.push(E.marker(p.ll,el,{anchor:'bottom',onClick:()=>openPlace(p.i,false),onEnter:()=>hoverOn(p,el),onLeave:hoverOff}))}continue}
+     pinH.push(E.marker(p.ll,el,{anchor:'bottom',onClick:()=>openPlace(p.i,false),onEnter:()=>hoverIn(p,el),onLeave:()=>hoverOut(p)}))}continue}
   const n=g.m.length,el=document.createElement('div');el.className='clu';el.style.setProperty('--s',(30+Math.min(14,n*1.4))+'px');el.textContent=n;el.title=t().clu(n);
   const lat=g.m.reduce((a,p)=>a+p.ll[0],0)/n,lon=g.m.reduce((a,p)=>a+p.ll[1],0)/n;
   pinH.push(E.marker([lat,lon],el,{anchor:'center',onClick:()=>{const la=g.m.map(p=>p.ll[0]),lo=g.m.map(p=>p.ll[1]);E.fit([[Math.min(...la),Math.min(...lo)],[Math.max(...la),Math.max(...lo)]],{pad:80,maxZoom:Math.min(E.getZoom()+3.5,11)})}}))}
@@ -400,7 +401,10 @@ function hoverOn(p,el){if(!matchMedia('(hover:hover) and (pointer:fine)').matche
  hov.innerHTML=`<div class="hi" style="background-color:${CAT[p.c][0]}"></div><div class="ht"><b>${esc(nm(p))}</b><small>${esc(PROV[p.p][li()])} · ${esc(CAT[p.c][1][li()])}</small></div>`;
  let x=r.left-w.left+r.width/2-110,y=r.top-w.top-190;if(y<8)y=r.bottom-w.top+8;x=Math.max(8,Math.min(x,w.width-228));hov.style.left=x+'px';hov.style.top=y+'px';hov.classList.add('on');
  photo(p).then(v=>{if(hovP===p&&v.small)hov.querySelector('.hi').style.backgroundImage=`url("${v.small}")`})}
-function hoverOff(){hovP=null;hov.classList.remove('on')}
+function hoverOff(){clearTimeout(hovT);hovP=null;hovK=null;hov.classList.remove('on')}
+let hovT=0,hovK=null;
+function hoverIn(p,el){clearTimeout(hovT);if(hovK===p&&hov.classList.contains('on'))return;hovT=setTimeout(()=>{hovK=p;hoverOn(p,el)},hov.classList.contains('on')?40:110)}
+function hoverOut(p){clearTimeout(hovT);hovT=setTimeout(()=>{if(hovK===p||!hovK)hoverOff()},220)}
 // ---------- panel ----------
 const body=$('#body');
 function tabs(){const T_=$('#tabs');let bs=T_.querySelectorAll('button');if(bs.length!==3){T_.innerHTML=['places','routes','eco'].map(k=>`<button role="tab" data-tab="${k}"></button>`).join('')+'<i class="tind" aria-hidden="true"></i>';bs=T_.querySelectorAll('button')}
@@ -408,12 +412,18 @@ function tabs(){const T_=$('#tabs');let bs=T_.querySelectorAll('button');if(bs.l
 function slideInd(){const T_=$('#tabs'),b=T_&&T_.querySelector('[aria-selected=true]');if(b){T_.style.setProperty('--tx',b.offsetLeft+'px');T_.style.setProperty('--tw',b.offsetWidth+'px')}
  const L=$('#lang'),lb=L&&L.querySelector('[aria-pressed=true]');if(lb){L.style.setProperty('--lx',lb.offsetLeft+'px');L.style.setProperty('--lw',lb.offsetWidth+'px')}}
 addEventListener('resize',()=>requestAnimationFrame(slideInd));
-function thumbHTML(p){return `<span class="th" style="--c:${CAT[p.c][0]}" data-th="${p.i}">${ico(p.c,24)}</span>`}
+const THC=new Map();
+function thumbHTML(p){const u=THC.get(p.i);if(u)return `<span class="th" style="--c:${CAT[p.c][0]};background-image:url('${u.replace(/'/g,'%27')}')"></span>`;return `<span class="th" style="--c:${CAT[p.c][0]}" data-th="${p.i}">${ico(p.c,24)}</span>`}
 function rowHTML(p,extra){return `<li><button class="row" data-p="${p.i}">${thumbHTML(p)}<span class="tx"><b>${esc(nm(p))}</b><small>${esc(extra||PROV[p.p][li()]+' · '+CAT[p.c][1][li()])}</small></span>${SVG.chev}</button></li>`}
 let thObs=null;
 function lazyThumbs(){if(!S.online)return;thObs&&thObs.disconnect();thObs=new IntersectionObserver(es=>{for(const e of es){if(!e.isIntersecting)continue;const el=e.target;thObs.unobserve(el);
-  photo(PL[+el.dataset.th]).then(v=>{if(v.small){const im=new Image();im.onload=()=>{el.style.backgroundImage=`url("${v.small}")`;el.innerHTML=''};im.src=v.small}})}},{root:body,rootMargin:'200px'});
+  photo(PL[+el.dataset.th]).then(v=>{if(v.small){const im=new Image();im.onload=()=>{THC.set(+el.dataset.th,v.small);el.style.backgroundImage=`url("${v.small}")`;el.innerHTML='';el.classList.add('thin')};im.src=v.small}})}},{root:body,rootMargin:'200px'});
  body.querySelectorAll('[data-th]').forEach(el=>thObs.observe(el))}
+// warm every list photo in the background, a few at a time, so changing language, order or filters never shows empty thumbnails
+function prefetchThumbs(){if(!S.online)return;const todo=PL.filter(p=>!THC.has(p.i));let k=0;
+ const step=()=>{const batch=todo.slice(k,k+4);k+=4;if(!batch.length)return;
+  Promise.all(batch.map(p=>photo(p).then(v=>new Promise(res=>{if(!v||!v.small)return res();const im=new Image();im.onload=()=>{THC.set(p.i,v.small);res()};im.onerror=res;im.src=v.small})).catch(()=>{}))).then(()=>setTimeout(step,250))};
+ setTimeout(()=>(window.requestIdleCallback||setTimeout)(step),1200)}
 function listPlaces(){if(S.q)return listSearch();const vis=listOrder();
  body.innerHTML=`<div class="chips" id="mchips"><button data-m="0" aria-pressed="${S.month===0}">${esc(t().any)}</button>${t().m.map((n,i)=>`<button data-m="${i+1}" aria-pressed="${S.month===i+1}">${n}</button>`).join('')}</div>
  <div class="chips">${Object.entries(CAT).map(([k,c])=>`<button data-cat="${k}" aria-pressed="${S.cats[k]}"><span class="dot" style="background:${c[0]}"></span>${esc(c[1][li()])}</button>`).join('')}</div>
@@ -470,7 +480,7 @@ function back(){S.place=null;S.eco=null;clearRoute();clearCity();setHash('');E&&
 $('#sheet').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
  if(d.g){openCity(+d.g);return}if(d.ph){openSpot(+d.ph);return}if('more' in d){S.more=true;listSearch();return}
  if(d.gz){const [la,lo,z]=d.gz.split(',').map(Number);if(S.base!=='sat')setBase('sat');E.flyTo([la,lo],S.online?z:Math.min(z,13.6),{bottom:sheetPad(),pitch:S.d3?60:0});return}
- if(d.tab){S.tab=d.tab;S.place=null;S.eco=null;clearRoute();clearCity();E&&E.setEco(S);setHash('');renderPins();render();setSheet('half')}
+ if(d.tab){const same=d.tab===S.tab&&!S._forceTab&&S.place===null&&S.city==null&&!S.route&&!S.eco&&!S.sug;S._forceTab=false;if(same)return;S.sug=false;S.tab=d.tab;S.place=null;S.eco=null;clearRoute();clearCity();E&&E.setEco(S);setHash('');renderPins();render();setSheet('half')}
  else if(d.p)openPlace(+d.p);else if(d.nav)openPlace(+d.nav);else if(d.r)openRoute(d.r);else if(d.eco)openEco(d.eco);
  else if(d.m!==undefined){S.month=+d.m;updatePlaces(b);renderPins()}
  else if(d.cat){S.cats[d.cat]=!S.cats[d.cat];updatePlaces(b);renderPins()}
@@ -585,15 +595,15 @@ async function LFEngine(){
  const cartoL=L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',{pane:'sat',className:'satL',maxZoom:19,subdomains:'abcd',attribution:'© <a href="https://carto.com/attributions">CARTO</a> © OpenStreetMap'});
  const cartoN=L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager_nolabels/{z}/{x}/{y}{r}.png',{pane:'sat',className:'satL',maxZoom:19,subdomains:'abcd',attribution:'© <a href="https://carto.com/attributions">CARTO</a> © OpenStreetMap'});
  let cur=null,showLbl=true;
- function want(){if(base==='sat')return S.online?liveSat:packLayer;return S.online?(showLbl?cartoL:cartoN):null}
+ function want(){if(base==='sat')return S.online?liveSat:packLayer;return S.online?cartoN:null}
  function apply(){const next=want();if(next===cur){if(next)next.setOpacity(1);return}const prev=cur;cur=next;
   if(next){next.setOpacity(0);next.addTo(map);requestAnimationFrame(()=>requestAnimationFrame(()=>next.setOpacity(1)))}
   if(prev){prev.setOpacity(0);setTimeout(()=>{if(cur!==prev)map.removeLayer(prev)},650)}
-  if(S.online&&base==='sat'&&showLbl)satRef.addTo(map);else map.removeLayer(satRef)}
+  map.removeLayer(satRef)}
  // own labels where no tile labels exist
  let own=[];
  function labels(){own.forEach(m=>map.removeLayer(m));own=[];if(!showLbl){map.removeLayer(bdL);return}bdL.addTo(map);
-  if(S.online)return;const z=map.getZoom();if(z>=8)return;
+  const z=map.getZoom();if(z>=8)return;
   const mk=(ll,cls,txt)=>{const m=L.marker(ll,{pane:'lbl',interactive:false,keyboard:false,icon:L.divIcon({className:'ml '+cls,html:`<span>${esc(txt)}</span>`,iconSize:[0,0]})}).addTo(map);own.push(m)};
   for(const k in PROVL){if(z<3||(['PE','NS','NB'].includes(k)&&z<5.5))continue;mk(PROVL[k],'',PROV[k][li()])}
   for(const w of WATER){if(w[2]>z-2.5)continue;mk(w[0],'w',w[1][li()])}}
@@ -636,7 +646,7 @@ async function MLEngine(){
  s.sources.dem={type:'raster-dem',tiles:[DEM],encoding:'terrarium',tileSize:256,maxzoom:14,attribution:'Terrain: Mapzen/AWS'};
  s.sources.dem3={type:'raster-dem',tiles:[DEM],encoding:'terrarium',tileSize:256,maxzoom:14};
  const ti=s.layers.findIndex(l=>l['source-layer']==='transportation'||l['source-layer']==='aeroway');
- s.layers.splice(ti,0,{id:'hillshade',type:'hillshade',source:'dem',paint:{'hillshade-exaggeration':.3,'hillshade-shadow-color':'#5a6b5a'}},{id:'sat',type:'raster',source:'esri',paint:{'raster-opacity':S.base==='sat'?1:0,'raster-opacity-transition':{duration:650},'raster-fade-duration':150,'raster-saturation':.08,'raster-contrast':.04}});
+ s.layers.splice(ti,0,{id:'hillshade',type:'hillshade',source:'dem',paint:{'hillshade-exaggeration':.3,'hillshade-shadow-color':'#5a6b5a'}},{id:'sat',type:'raster',source:'esri',paint:{'raster-opacity':S.base==='sat'?1:0,'raster-opacity-transition':{duration:650},'raster-fade-duration':260,'raster-saturation':.08,'raster-contrast':.04}});
  const mob=isMob(),cb=mob?CANM:CANB;
  const map=new ML.Map({container:'map',style:s,bounds:[LL(cb[0]),LL(cb[1])],attributionControl:false,maxPitch:75,minZoom:1.3,renderWorldCopies:false});
  map.addControl(new ML.AttributionControl({compact:true}),'bottom-right');
@@ -676,13 +686,16 @@ async function MLEngine(){
  const dmq=matchMedia('(prefers-color-scheme: dark)');const dark=()=>dmq.matches;
  function palette(){const d=dark();for(const id in ORIG){const v=(d&&APD[id])||AP[id]||ORIG[id];if(v[1]==null)continue;try{map.setPaintProperty(id,v[0],v[1])}catch(_){}}}
  palette();
+ const satIdx=map.getStyle().layers.findIndex(l=>l.id==='sat'),BELOW=map.getStyle().layers.slice(0,satIdx).filter(l=>l.id!=='background'&&l.type!=='background').map(l=>l.id);let belowT=0;
+ function belowSat(hide,anim){clearTimeout(belowT);const go=()=>{for(const id of BELOW)try{map.setLayoutProperty(id,'visibility',hide?'none':'visible')}catch(_){}};if(hide&&anim)belowT=setTimeout(go,700);else go()}
+ belowSat(base==='sat',false);
  const SYM=map.getStyle().layers.filter(l=>l.type==='symbol').map(l=>({id:l.id,sl:l['source-layer'],tc:map.getPaintProperty(l.id,'text-color'),hc:map.getPaintProperty(l.id,'text-halo-color'),hw:map.getPaintProperty(l.id,'text-halo-width')}));
  const ROADS=map.getStyle().layers.filter(l=>l.type==='line'&&l['source-layer']==='transportation').map(l=>l.id);
  function labelStyle(sat){for(const s of SYM){const water=s.sl==='water_name'||s.sl==='waterway',place=s.sl==='place';
    const dk=!sat&&dark();const tc=sat?(water?'#bfe4ff':'#ffffff'):dk?(water?'#7fb6e6':'#e4e6e9'):(water?'#3f86c2':place?'#2b2b2b':s.tc),hc=sat?(water?'rgba(0,35,70,.6)':'rgba(0,0,0,.6)'):dk?'#1d1f22':(s.hc||'#fff'),hw=sat?1.3:(s.hw??1);
    try{if(tc)map.setPaintProperty(s.id,'text-color',tc);map.setPaintProperty(s.id,'text-halo-color',hc);map.setPaintProperty(s.id,'text-halo-width',hw);map.setPaintProperty(s.id,'text-halo-blur',sat?.8:.3)}catch(_){}}
   for(const id of ROADS)try{map.setPaintProperty(id,'line-opacity',sat?.62:1)}catch(_){}
-  try{map.setPaintProperty('background','background-color',sat?'#e4ecf0':dark()?'#25272b':'#f4f2ed')}catch(_){}
+  try{map.setPaintProperty('background','background-color',sat?'#0c2033':dark()?'#25272b':'#f4f2ed')}catch(_){}
   try{map.setLayoutProperty('building-3d','visibility',sat?'none':'visible')}catch(_){}}
  dmq.addEventListener&&dmq.addEventListener('change',()=>{palette();labelStyle(base==='sat');cityPaint()});
  const LANGF={pt:'name:pt',en:'name:en',es:'name:es'};
@@ -718,7 +731,7 @@ async function MLEngine(){
   fitEco(k,o={}){const m=isMob(),c=cam(ecoBB[k],{top:m?80:40,left:m?80:24,right:m?80:70,bottom:24+(o.bottom||0)});if(c)map.flyTo({...c,duration:1100,pitch:0,essential:true})},
   fitCanada(a){const m=isMob(),c=m?CANM:CANB,k=cam([LL(c[0]),LL(c[1])],{top:10,left:10,right:10,bottom:m?200:10});if(k)map.flyTo({...k,duration:a?1100:0,pitch:0,bearing:0,essential:true})},
   zoomBy:d=>map.easeTo({zoom:map.getZoom()+d,duration:300}),resize:()=>map.resize(),
-  setBase(b){base=b;labelStyle(b==='sat');cityPaint();map.setPaintProperty('sat','raster-opacity',b==='sat'?1:0);map.setPaintProperty('hillshade','hillshade-exaggeration',b==='sat'?0:.3);symbols();eco()},
+  setBase(b){base=b;labelStyle(b==='sat');cityPaint();belowSat(b==='sat',true);map.setPaintProperty('sat','raster-opacity',b==='sat'?1:0);map.setPaintProperty('hillshade','hillshade-exaggeration',b==='sat'?0:.3);symbols();eco()},
   setEco:eco,setLabels(on){showLbl=on;symbols()},
   setRoute(line){map.getSource('route').setData(line?{type:'Feature',properties:{},geometry:{type:'LineString',coordinates:line.map(LL)}}:{type:'FeatureCollection',features:[]})},
   set3d(on){if(on){map.setTerrain({source:'dem3',exaggeration:1.35});map.easeTo({pitch:62,bearing:map.getBearing()||-15,zoom:Math.max(map.getZoom(),9),duration:1200})}else{map.setTerrain(null);map.easeTo({pitch:0,bearing:0,duration:900})}},
@@ -729,6 +742,7 @@ async function MLEngine(){
     'text-anchor':'left','text-offset':['match',['get','k'],'C',['literal',[1.05,0]],['literal',[.75,0]]],'text-justify':'left','symbol-sort-key':['-',1000,['get','r']],'text-padding':3,'icon-padding':1,'visibility':showLbl?'visible':'none'},paint:{}});
    cityPaint();map.on('click','cities',ev=>{const f=ev.features&&ev.features[0];if(f){pinClickAt=Date.now();onClick(f.properties.i)}});
    map.on('mouseenter','cities',()=>{map.getCanvas().style.cursor='pointer'});map.on('mouseleave','cities',()=>{map.getCanvas().style.cursor=''})},
+  ready(){return new Promise(res=>{let done=false;const fin=()=>{if(!done){done=true;res()}};if(map.areTilesLoaded&&map.areTilesLoaded())return setTimeout(fin,80);map.once('idle',fin);setTimeout(fin,3500)})},
   setLang,preload(){},center(){const c=map.getCenter();return [c.lat,c.lng]},bounds(){const b=map.getBounds();return [[b.getSouth(),b.getWest()],[b.getNorth(),b.getEast()]]},on(n,f){(ev[n]=ev[n]||[]).push(f)}};
 }
 
@@ -903,7 +917,7 @@ function drawLabels(){if(!E)return;const ml=E.name==='maplibre';
 
 $('#sheet').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
  if(b.dataset.pv){e.stopImmediatePropagation();openProv(b.dataset.pv);return}
- if(b.dataset.tab&&qi.value){qi.value='';S.q='';$('#sbox').classList.remove('has')}},true);
+ if(b.dataset.tab&&qi.value){qi.value='';S.q='';S._forceTab=true;$('#sbox').classList.remove('has')}},true);
 addEventListener('hashchange',()=>{const m=location.hash.match(/^#prov-([A-Z]{2})$/);if(m&&GPK.includes(m[1]))openProv(m[1])});
 $('#lang').addEventListener('click',()=>{if(S.city===-2&&S.prov)openProv(S.prov)});
 
@@ -995,7 +1009,7 @@ chrome();render();
  try{E=(S.online&&gl)?await MLEngine():await LFEngine()}catch(err){console.error(err);E=await LFEngine()}
  S.engine=E.name;E.on('zoomend',()=>{renderPins();legend();zoomCls();cityLabels()});E.on('moveend',()=>{cityLabels('move');wxChip()});E.on('mapclick',k=>{hoverOff();$('#lpop').classList.remove('open');if(k&&E.getZoom()<7&&S.showEco&&S.tab==='eco'&&S.place===null&&S.city==null&&!S.route)openEco(String(k));else{if(S.eco){S.eco=null;E.setEco(S);if(S.tab==='eco')render()}if(isMob()&&sheetState!=='peek')setSheet('peek')}});
  E.setBase(S.base);E.setEco(S);lpop();legend();renderPins();zoomCls();lazyThumbs();cityLabels();wxChip();
- setTimeout(()=>$('#splash').classList.add('out'),150);setSheet('peek');fromHash()})();
+ await (E&&E.ready?Promise.race([E.ready(),new Promise(r=>setTimeout(r,3600))]):Promise.resolve());$('#splash').classList.add('out');setSheet('peek');fromHash();prefetchThumbs()})();
 }
 </script>
 </body>
