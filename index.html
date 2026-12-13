@@ -136,6 +136,8 @@ svg{display:block}
 @keyframes fadeIn{from{opacity:0}}
 @keyframes pinB{0%{transform:translateY(-14px) scale(.9)}60%{transform:translateY(0) scale(1.04)}100%{transform:none}}
 #q{transition:box-shadow .2s}
+.maplibregl-ctrl-attrib.maplibregl-compact:not(.uo) .maplibregl-ctrl-attrib-inner{display:none}
+.maplibregl-ctrl-attrib.maplibregl-compact:not(.uo){padding:0;min-height:24px}
 
 #q::-webkit-search-cancel-button,#q::-webkit-search-decoration{-webkit-appearance:none;appearance:none;display:none}
 #wx{position:absolute;z-index:9;top:14px;right:60px;display:flex;align-items:center;gap:6px;height:40px;padding:0 12px;border:0;border-radius:14px;font-size:14px;color:var(--ink);background:light-dark(rgba(255,255,255,.72),rgba(30,34,39,.7));-webkit-backdrop-filter:blur(18px) saturate(180%);backdrop-filter:blur(18px) saturate(180%);box-shadow:0 2px 10px rgba(0,0,0,.18),inset 0 0 0 .5px rgba(255,255,255,.35);cursor:pointer}
@@ -632,6 +634,7 @@ async function MLEngine(){
  const cam=(b,p)=>{const c=map.cameraForBounds(b,{padding:p});return c?{center:c.center,zoom:c.zoom}:null};
  {const c0=cam([LL(cb[0]),LL(cb[1])],{top:10,left:10,right:10,bottom:mob?200:10});if(c0)map.jumpTo(c0)}
  document.querySelectorAll('.maplibregl-ctrl-attrib').forEach(e=>e.classList.remove('maplibregl-compact-show'));
+ document.querySelectorAll('.maplibregl-ctrl-attrib').forEach(el=>el.addEventListener('click',()=>setTimeout(()=>el.classList.toggle('uo',el.classList.contains('maplibregl-compact-show')))));
  const ev={};const emit=(n,a)=>(ev[n]||[]).forEach(f=>f(a));
  const ECOGJ={type:'FeatureCollection',features:Object.keys(DATA.eco).map(k=>({type:'Feature',properties:{k:+k,col:ECO[k][0]},geometry:{type:'MultiPolygon',coordinates:DATA.eco[k].map(p=>p.map(r=>decR(r,1000,true)))}}))};
  const ecoBB={};for(const f of ECOGJ.features){let b=[999,999,-999,-999];for(const p of f.geometry.coordinates)for(const [x,y] of p[0]){b=[Math.min(b[0],x),Math.min(b[1],y),Math.max(b[2],x),Math.max(b[3],y)]}ecoBB[f.properties.k]=[[b[0],b[1]],[b[2],b[3]]]}
