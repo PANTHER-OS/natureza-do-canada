@@ -116,16 +116,18 @@ svg{display:block}
  #body.vin-fwd>*{animation:vinF .34s cubic-bezier(.2,.8,.2,1) both}
  #body.vin-back>*{animation:vinB .34s cubic-bezier(.2,.8,.2,1) both}
  #body.vin-fade>*{animation:vinU .28s ease both}
- #body.vin-fwd .list>li,#body.vin-fade .list>li,#body.vin-back .list>li{animation:vinU .32s ease both;animation-delay:calc(var(--i,0)*18ms)}
+ #body.vin-fwd .list>li:nth-child(-n+14),#body.vin-fade .list>li:nth-child(-n+14){animation:vinU .32s ease both;animation-delay:calc(var(--i,0)*18ms)}
  #body .wxc.pop{animation:vinU .35s ease both}
+ #body .list>li.new:nth-child(-n+14){animation:vinU .26s ease both}
  .lpop.open{animation:popIn .2s cubic-bezier(.2,.8,.2,1);transform-origin:0 100%}
  .modal:not([hidden]){animation:fadeIn .2s ease}
  .modal:not([hidden])>div{animation:popIn .26s cubic-bezier(.2,.8,.2,1)}
  #wx:not([hidden]){animation:fadeIn .35s ease}
  #legend.on{animation:fadeIn .2s ease}
  .pin.sel svg{animation:pinB .5s cubic-bezier(.3,1.6,.5,1);transform-origin:50% 100%}
- .hero img,.th img,.gph img{opacity:0;transition:opacity .4s ease}
- .hero img.ok,.th img.ok,.gph img.ok{opacity:1}
+ img.fi{opacity:0;transition:opacity .4s ease}
+ img.fi.ok{opacity:1}
+ .list>li.new{animation:none}
  .row,.chip,.acts>*,.cbtn,.lbtn,.more,.bk2,.tile,#wx{transition:scale .12s ease,background-color .15s}
  .row:active,.chip:active,.acts>*:active,.cbtn:active,.lbtn:active,.more:active,.bk2:active,.tile:active,#wx:active{scale:.97}
 }
@@ -417,6 +419,17 @@ function listPlaces(){if(S.q)return listSearch();const vis=listOrder();
  <div class="chips">${Object.entries(CAT).map(([k,c])=>`<button data-cat="${k}" aria-pressed="${S.cats[k]}"><span class="dot" style="background:${c[0]}"></span>${esc(c[1][li()])}</button>`).join('')}</div>
  <p class="count">${esc(t().count(vis.length))}</p><ul class="list">${vis.map(p=>rowHTML(p)).join('')||`<li class="note">${esc(t().none)}</li>`}</ul>${foot()}`;
  const sel=$('#mchips [aria-pressed=true]');sel&&sel.scrollIntoView({block:'nearest',inline:'center'});lazyThumbs()}
+// filters update the list in place: chips keep their scroll, rows that stay keep their photos, nothing flashes
+function updatePlaces(btn){const ul=body.querySelector('.list'),mc=body.querySelector('#mchips');if(!ul||!mc||S.q||S.place!==null){listPlaces();return}
+ body.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',S.month===+b.dataset.m));
+ body.querySelectorAll('[data-cat]').forEach(b=>b.setAttribute('aria-pressed',!!S.cats[b.dataset.cat]));
+ const vis=listOrder(),old=new Map();for(const li of [...ul.children]){const b=li.querySelector('[data-p]');if(b)old.set(b.dataset.p,li);li.remove()}
+ const tmp=document.createElement('ul');
+ for(const p of vis){let li=old.get(String(p.i));if(!li){tmp.innerHTML=rowHTML(p);li=tmp.firstElementChild;li.classList.add('new')}ul.appendChild(li)}
+ if(!vis.length){tmp.innerHTML=`<li class="note">${esc(t().none)}</li>`;ul.appendChild(tmp.firstElementChild)}
+ const c=body.querySelector('.count');if(c)c.textContent=t().count(vis.length);
+ if(btn&&btn.parentElement&&btn.parentElement.classList.contains('chips')){const row=btn.parentElement,x=btn.offsetLeft-row.clientWidth/2+btn.offsetWidth/2;row.scrollTo({left:Math.max(0,x),behavior:'smooth'})}
+ lazyThumbs()}
 const foot=()=>`<div class="foot"><span class="note">© OpenStreetMap · Esri · EOX · Natural Earth · AAFC</span><button data-about>${esc(t().about)}</button></div>`;
 function season(p){return `<div class="card"><h3>${esc(t().season)}</h3><div class="months">${t().m.map((n,i)=>`<span class="${p.m.includes(i+1)?'on':''}" title="${n}">${n.slice(0,1)}</span>`).join('')}</div></div>`}
 function openPlace(i,fly=true){clearCity();const p=PL[i];S.place=i;S.eco=null;if(S.route&&!S.route.stops.some(s=>s[0]==='p'&&s[1]===i))clearRoute();if(!S.route)S.tab='places';tabs();
@@ -459,8 +472,8 @@ $('#sheet').addEventListener('click',e=>{const b=e.target.closest('button');if(!
  if(d.gz){const [la,lo,z]=d.gz.split(',').map(Number);if(S.base!=='sat')setBase('sat');E.flyTo([la,lo],S.online?z:Math.min(z,13.6),{bottom:sheetPad(),pitch:S.d3?60:0});return}
  if(d.tab){S.tab=d.tab;S.place=null;S.eco=null;clearRoute();clearCity();E&&E.setEco(S);setHash('');renderPins();render();setSheet('half')}
  else if(d.p)openPlace(+d.p);else if(d.nav)openPlace(+d.nav);else if(d.r)openRoute(d.r);else if(d.eco)openEco(d.eco);
- else if(d.m!==undefined){S.month=+d.m;listPlaces();renderPins()}
- else if(d.cat){S.cats[d.cat]=!S.cats[d.cat];listPlaces();renderPins()}
+ else if(d.m!==undefined){S.month=+d.m;updatePlaces(b);renderPins()}
+ else if(d.cat){S.cats[d.cat]=!S.cats[d.cat];updatePlaces(b);renderPins()}
  else if(d.zoom){const p=PL[+d.zoom];if(S.base!=='sat')setBase('sat');E.flyTo(p.ll,S.online?15:13.6,{bottom:sheetPad(),pitch:S.d3?60:0})}
  else if('about' in d)about(true);else if('back' in d)back()});
 // search
@@ -948,23 +961,30 @@ qi.addEventListener('keydown',e=>{const rows=[...body.querySelectorAll('.row')];
  const fwd=fn=>function(...a){S._dir='fwd';return fn.apply(this,a)};
  openPlace=fwd(openPlace);openCity=fwd(openCity);openSpot=fwd(openSpot);openProv=fwd(openProv);openRoute=fwd(openRoute);openEco=fwd(openEco);
  const bk=back;back=function(...a){S._dir='back';return bk.apply(this,a)};
- const ls=listSearch;listSearch=function(...a){if(!S._dir)S._dir=document.activeElement===qi?'none':'fade';return ls.apply(this,a)};
- const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+ 
+ const reduce=matchMedia('(prefers-reduced-motion: reduce)');let vinT=0;
  new MutationObserver(recs=>{
   const added=recs.flatMap(r=>[...r.addedNodes]).filter(n=>n.nodeType===1);
   // a weather card dropped into an open panel animates on its own, without replaying the panel
   if(added.length&&added.every(n=>n.classList.contains('wxc'))){added.forEach(n=>n.classList.add('pop'));return}
-  body.querySelectorAll('img').forEach(i=>{if(i.complete&&i.naturalWidth)i.classList.add('ok')});
-  const d=S._dir||'fade';S._dir=null;body.classList.remove('vin-fwd','vin-back','vin-fade');
+  body.querySelectorAll('img').forEach(i=>{if(!(i.complete&&i.naturalWidth))i.classList.add('fi')});
+  const d=S._dir||'none';S._dir=null;body.classList.remove('vin-fwd','vin-back','vin-fade');
   if(d==='none'||reduce.matches)return;
   void body.offsetWidth;body.classList.add('vin-'+d);
+  // drop the entry class once it has played, so rows moved later by the filters never replay it
+  clearTimeout(vinT);vinT=setTimeout(()=>body.classList.remove('vin-fwd','vin-back','vin-fade'),700);
   for(const ul of body.querySelectorAll('.list'))[...ul.children].slice(0,16).forEach((li,i)=>li.style.setProperty('--i',i));
  }).observe(body,{childList:true});
+ // one-shot entry classes are removed once played, so moving the element later never replays it
+ body.addEventListener('animationend',e=>{const c=e.target.classList;if(c.contains('new')||c.contains('pop')){c.remove('new','pop')}});
  // photos fade in once they have loaded
  document.addEventListener('load',e=>{const t_=e.target;if(t_.tagName==='IMG')t_.classList.add('ok')},true);
+ // lazily assigned photos fade in as they arrive
+ new MutationObserver(rs=>{for(const r of rs){const i=r.target;if(i.tagName==='IMG'&&!(i.complete&&i.naturalWidth)){i.classList.remove('ok');i.classList.add('fi')}}}).observe(body,{subtree:true,attributes:true,attributeFilter:['src']});
  document.addEventListener('error',e=>{const t_=e.target;if(t_.tagName==='IMG')t_.classList.add('ok')},true);
  // tab changes made by clicking a tab fade, opening a detail slides in
- $('#sheet').addEventListener('click',e=>{if(e.target.closest('[data-tab]'))S._dir='fade'},true);
+ $('#sheet').addEventListener('click',e=>{if(e.target.closest('[data-tab]'))S._dir='fade';else if(e.target.closest('[data-m],[data-cat],[data-more],#lang'))S._dir='none'},true);
+ $('#lang').addEventListener('click',()=>{S._dir='none'},true);
  requestAnimationFrame(slideInd);
  if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>requestAnimationFrame(slideInd));
 }
