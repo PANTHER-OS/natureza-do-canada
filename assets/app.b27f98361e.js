@@ -79,7 +79,7 @@ function pinEl(p){const el=document.createElement('div');el.className='pin'+(S.p
 function renderPins(){if(!E||!E.setPins)return;
  const F=(p,x)=>({type:'Feature',properties:{i:p.i,c:p.c,n:nm(p),r:p.i,...x},geometry:{type:'Point',coordinates:[p.ll[1],p.ll[0]]}});
  const FC=a=>({type:'FeatureCollection',features:a});
- const h={onPlace:i=>openPlace(i,false),onHover:(i,r)=>hoverIn(PL[i],{getBoundingClientRect:()=>r}),onLeave:()=>{if(hovK)hoverOut(hovK)}};
+ const h={onPlace:i=>openPlace(i,E.getZoom()<6),onCluster:b=>E.fit(b,{pad:50,bottom:sheetPad(),maxZoom:Math.min(E.getZoom()+4,11)}),onHover:(i,r)=>hoverIn(PL[i],{getBoundingClientRect:()=>r}),onLeave:()=>{if(hovK)hoverOut(hovK)}};
  if(S.route){const seen=new Set(),st=[];let n=0;for(const s of S.route.stops){const k=s.join(':');if(seen.has(k))continue;seen.add(k);n++;const ll=stopLL(s);
    st.push({type:'Feature',properties:{n:String(n),i:s[0]==='p'?s[1]:-1},geometry:{type:'Point',coordinates:[ll[1],ll[0]]}})}
   E.setPins({...h,stops:FC(st),sel:null});zoomCls();return}
@@ -257,8 +257,8 @@ function legend(){const g=$('#legend');const on=S.showEco&&E&&E.getZoom()<7&&!is
  g.innerHTML=`<button class="lgh" aria-expanded="${!!S.legOpen}"><b>${esc(t().legend)}</b><span>${S.legOpen?'▾':'▸'}</span></button>${S.legOpen?Object.keys(ECO).map(k=>`<button data-le="${k}"><i style="background:${ECO[k][0]}"></i>${esc(ECO[k][1][li()])}</button>`).join(''):''}`}
 $('#legend').addEventListener('click',e=>{if(e.target.closest('.lgh')){S.legOpen=!S.legOpen;legend();return}const b=e.target.closest('[data-le]');if(b)openEco(b.dataset.le)});
 // ---------- language ----------
-function fitTitle(){const h=$('#t-title');h.style.fontSize='';let f=parseFloat(getComputedStyle(h).fontSize)||24;while(h.scrollWidth>h.clientWidth+1&&f>17){f-=1;h.style.fontSize=f+'px'}}
-addEventListener('resize',()=>fitTitle());
+function fitTitle(){const h=$('#t-title');h.style.fontSize='';let f=parseFloat(getComputedStyle(h).fontSize)||24;while(h.scrollWidth>h.clientWidth&&f>17){f-=1;h.style.fontSize=f+'px'}}
+addEventListener('resize',()=>fitTitle());try{document.fonts&&document.fonts.ready.then(()=>fitTitle())}catch(_){}
 document.addEventListener('gesturestart',e=>{if(!e.target.closest||!e.target.closest('#map'))e.preventDefault()},{passive:false});
 function chrome(){document.documentElement.lang=t().lang;document.title=t().title;$('#t-title').textContent=t().title;requestAnimationFrame(fitTitle);$('#t-tag').textContent=t().tag;qi.placeholder=t().search;qi.setAttribute('aria-label',t().search);
  document.querySelectorAll('#lang button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===L_));$('#splt').textContent=t().loading;lpop();legend()}
@@ -418,8 +418,10 @@ async function MLEngine(){
   pinPaint();
   const cur=v=>()=>{map.getCanvas().style.cursor=v};
   for(const id of ['pl-clu','pl-pin','pl-hov','pl-sel','stop-dot']){map.on('mouseenter',id,cur('pointer'));map.on('mouseleave',id,cur(''))}
-  map.on('click','pl-clu',async ev=>{pinClickAt=Date.now();const f=ev.features[0];if(!f)return;const ctr=f.geometry.coordinates;let z=map.getZoom()+2;
-   try{const r=map.getSource('pl').getClusterExpansionZoom(f.properties.cluster_id);z=(r&&r.then?await r:r)+.4}catch(_){}map.easeTo({center:ctr,zoom:Math.min(z,12),duration:700})});
+  map.on('click','pl-clu',async ev=>{pinClickAt=Date.now();const f=ev.features[0];if(!f)return;const src=map.getSource('pl');
+   try{const r=src.getClusterLeaves(f.properties.cluster_id,1000,0);const lv=r&&r.then?await r:r;if(lv&&lv.length&&pinH.onCluster){const la=lv.map(x=>x.geometry.coordinates[1]),lo=lv.map(x=>x.geometry.coordinates[0]);
+     pinH.onCluster([[Math.min(...la),Math.min(...lo)],[Math.max(...la),Math.max(...lo)]]);return}}catch(_){}
+   map.easeTo({center:f.geometry.coordinates,zoom:Math.min(map.getZoom()+2,12),duration:700})});
   const hit=ev=>{const f=ev.features&&ev.features[0];return f&&f.properties.i!=null?+f.properties.i:null};
   for(const id of ['pl-pin','pl-hov','pl-sel'])map.on('click',id,ev=>{const i=hit(ev);if(i!=null){pinClickAt=Date.now();pinH.onPlace&&pinH.onPlace(i)}});
   map.on('click','stop-dot',ev=>{const f=ev.features[0];pinClickAt=Date.now();if(f&&f.properties.i>=0)pinH.onPlace&&pinH.onPlace(+f.properties.i)});

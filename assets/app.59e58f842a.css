@@ -86,6 +86,7 @@ html,body{touch-action:manipulation}
 .lang::before{content:'';position:absolute;z-index:-1;top:3px;bottom:3px;left:0;width:var(--lw,0);transform:translateX(var(--lx,0));border-radius:999px;background:var(--bg);box-shadow:0 1px 3px #0003;transition:transform .3s cubic-bezier(.32,.72,0,1),width .3s}
 .lang button[aria-pressed=true]{background:none!important;box-shadow:none!important}
 .lang button{transition:color .2s}
+@media(max-width:420px){.lang button{padding:6px 8px;min-width:32px}}
 @media (max-width:899px){#sheet{transition:transform .42s cubic-bezier(.32,.72,0,1)}}
 @media (prefers-reduced-motion:no-preference){
  #body.vin-fwd>*{animation:vinF .34s cubic-bezier(.2,.8,.2,1) both}

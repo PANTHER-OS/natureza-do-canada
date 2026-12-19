@@ -137,8 +137,10 @@ async function MLEngine(){
   pinPaint();
   const cur=v=>()=>{map.getCanvas().style.cursor=v};
   for(const id of ['pl-clu','pl-pin','pl-hov','pl-sel','stop-dot']){map.on('mouseenter',id,cur('pointer'));map.on('mouseleave',id,cur(''))}
-  map.on('click','pl-clu',async ev=>{pinClickAt=Date.now();const f=ev.features[0];if(!f)return;const ctr=f.geometry.coordinates;let z=map.getZoom()+2;
-   try{const r=map.getSource('pl').getClusterExpansionZoom(f.properties.cluster_id);z=(r&&r.then?await r:r)+.4}catch(_){}map.easeTo({center:ctr,zoom:Math.min(z,12),duration:700})});
+  map.on('click','pl-clu',async ev=>{pinClickAt=Date.now();const f=ev.features[0];if(!f)return;const src=map.getSource('pl');
+   try{const r=src.getClusterLeaves(f.properties.cluster_id,1000,0);const lv=r&&r.then?await r:r;if(lv&&lv.length&&pinH.onCluster){const la=lv.map(x=>x.geometry.coordinates[1]),lo=lv.map(x=>x.geometry.coordinates[0]);
+     pinH.onCluster([[Math.min(...la),Math.min(...lo)],[Math.max(...la),Math.max(...lo)]]);return}}catch(_){}
+   map.easeTo({center:f.geometry.coordinates,zoom:Math.min(map.getZoom()+2,12),duration:700})});
   const hit=ev=>{const f=ev.features&&ev.features[0];return f&&f.properties.i!=null?+f.properties.i:null};
   for(const id of ['pl-pin','pl-hov','pl-sel'])map.on('click',id,ev=>{const i=hit(ev);if(i!=null){pinClickAt=Date.now();pinH.onPlace&&pinH.onPlace(i)}});
   map.on('click','stop-dot',ev=>{const f=ev.features[0];pinClickAt=Date.now();if(f&&f.properties.i>=0)pinH.onPlace&&pinH.onPlace(+f.properties.i)});
