@@ -11,11 +11,15 @@ async function MLEngine(){
  const DEM='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
  // On the globe, the area past 85° N/S is painted by stretching the outermost pixel row of each raster tile, which
  // shows as radial streaks around the poles. For the top/bottom tile rows, make that edge row uniform before use.
- let SATU=ESRI,DEMU=DEM;
+ let SATU=window.__esriBad?ESRI_LEG:ESRI,DEMU=DEM;
  if(ML.addProtocol&&window.createImageBitmap){
   const edge=async(kind,params,ac)=>{const m=params.url.match(/:\/\/(\d+)\/(\d+)\/(\d+)/),z=+m[1],x=+m[2],y=+m[3],n=2**z;
-   const src=(kind==='sat'?ESRI:DEM).replace('{z}',z).replace('{x}',x).replace('{y}',y);
-   const r=await fetch(src,{signal:ac&&ac.signal});if(!r.ok)throw new Error('HTTP '+r.status);const buf=await r.arrayBuffer();
+   const T=u=>u.replace('{z}',z).replace('{x}',x).replace('{y}',y),key=kind==='sat'&&ESRI!==ESRI_LEG&&!window.__esriBad;
+   let r=await fetch(T(kind==='sat'?(key?ESRI:ESRI_LEG):DEM),{signal:ac&&ac.signal});
+   if(key&&(!r.ok||!/image/.test(r.headers.get('content-type')||''))){window.__esriBad=true;r=await fetch(T(ESRI_LEG),{signal:ac&&ac.signal})}
+   const img=b=>{if(b.byteLength<100)return false;const u=new Uint8Array(b,0,2);return (u[0]===255&&u[1]===216)||(u[0]===137&&u[1]===80)};
+   if(!r.ok)throw new Error('HTTP '+r.status);let buf=await r.arrayBuffer();
+   if(!img(buf)){r=await fetch(r.url,{signal:ac&&ac.signal});buf=r.ok?await r.arrayBuffer():new ArrayBuffer(0);if(!img(buf))throw new Error('bad tile')}
    if(y!==0&&y!==n-1)return {data:buf};
    try{const bmp=await createImageBitmap(new Blob([buf])),W=bmp.width,H=bmp.height,c=document.createElement('canvas');c.width=W;c.height=H;
     const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(bmp,0,0);const im=g.getImageData(0,0,W,H),d=im.data,B=kind==='sat'?28:40;

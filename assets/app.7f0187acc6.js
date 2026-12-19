@@ -269,13 +269,16 @@ const loadJS=src=>new Promise((res,rej)=>{const s=document.createElement('script
 const loadCSS=href=>{const l=document.createElement('link');l.rel='stylesheet';l.href=href;document.head.appendChild(l)};
 // Satellite: put the free ArcGIS Location Platform API key here (developers.arcgis.com -> API keys, scope "Basemaps",
 // referrer limited to panther-os.github.io). With a key, tiles come from Esri's official keyed endpoint.
-const ESRI_KEY='';
-const ESRI=ESRI_KEY?'https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?token='+encodeURIComponent(ESRI_KEY):'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?blankTile=false';
+// Esri API key (ArcGIS Location Platform, conta roger.buge, chave 'Natureza do Canada - site', vence 18/12/2027).
+// Usada so no endereco publicado; em outro lugar (testes locais) e se a chave falhar, volta para o servidor antigo.
+const ESRI_LEG='https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?blankTile=false';
+const ESRI_KEY=/(^|\.)panther-os\.github\.io$/.test(location.hostname)?'AAPTaV0L22L-N6wxUhdPmBPQVNw.._67duWIzQCGtK6bnEy4wJ5uoEbO8QEYSXynMMKOb2Ntj9xT0QAgTJyOfqn6KK1SfUc3z7b480QwYpSArYQt7-x-G2eQ2qw6CQ_A1qPgdSoLttnTLHJrFo6HO_Rfwi0NNKrhIQqn8NoS2kGkw0nB8CB8wWgs3z-SgcJCBl59yw4lhfviQcD0ksYWhrwVHLkfLtuvbXJyH7-rK0jD0OmupTacXGp-Ca8HiWc-MD6v-0l1pJrsAWElG61JX_Q..AT1_tKs1Y2tN':'';
+const ESRI=ESRI_KEY?'https://ibasemaps-api.arcgis.com/arcgis/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}?token='+encodeURIComponent(ESRI_KEY):ESRI_LEG;
 const ESRI_ATT='Powered by <a href="https://www.esri.com" target="_blank" rel="noopener">Esri</a> · Imagery: Esri, Maxar, Earthstar Geographics, and the GIS User Community';
 const S2OP=0;
 const CANB=[[41.8,-140.5],[71.5,-52.6]],CANM=[[42.5,-138],[70,-53]];
 function decR(f,d,swap){const o=[];let a=0,b=0;for(let i=0;i<f.length;i+=2){a+=f[i];b+=f[i+1];o.push(swap?[b/d,a/d]:[a/d,b/d])}return o}
-function probe(){return new Promise(res=>{let done=false;const fin=v=>{if(!done){done=true;res(v)}};const im=new Image();im.onload=()=>fin(true);im.onerror=()=>fin(false);setTimeout(()=>fin(false),3500);im.src=ESRI.replace('{z}','3').replace('{y}','2').replace('{x}','2')})}
+function probe(){return new Promise(res=>{let done=false;const fin=v=>{if(!done){done=true;res(v)}};const im=new Image();im.onload=()=>fin(true);im.onerror=()=>fin(false);setTimeout(()=>fin(false),3500);im.src=ESRI.replace('{z}','3').replace('{y}','2').replace('{x}','2')}).then(ok=>ok||ESRI===ESRI_LEG?ok:new Promise(res=>{const im=new Image();im.onload=()=>{window.__esriBad=true;res(true)};im.onerror=()=>res(false);setTimeout(()=>res(false),3500);im.src=ESRI_LEG.replace('{z}','3').replace('{y}','2').replace('{x}','2')}))}
 function hasGL(){try{const c=document.createElement('canvas');return !!(c.getContext('webgl2')||c.getContext('webgl'))}catch(e){return false}}
 const PROVL={YT:[63.4,-135.6],NT:[64.6,-120],NU:[67.5,-96],BC:[54.4,-125.2],AB:[55,-115],SK:[54.6,-106],MB:[55.6,-98],ON:[50.3,-86],QC:[52.8,-72],NL:[53.6,-61.6],NB:[46.6,-66.4],NS:[45.1,-63.4],PE:[46.35,-63.25]};
 const WATER=[[[50.5,-137.5],['Oceano Pacífico','Pacific Ocean','Océano Pacífico','Océan Pacifique'],0],[[42.6,-61.5],['Oceano Atlântico','Atlantic Ocean','Océano Atlántico','Océan Atlantique'],0],[[77.5,-135],['Oceano Ártico','Arctic Ocean','Océano Ártico','Océan Arctique'],0],[[71.5,-137],['Mar de Beaufort','Beaufort Sea','Mar de Beaufort','Mer de Beaufort'],1],[[59.5,-86],['Baía de Hudson','Hudson Bay','Bahía de Hudson','Baie d’Hudson'],0],[[74,-67],['Baía de Baffin','Baffin Bay','Bahía de Baffin','Baie de Baffin'],1],[[57.5,-56],['Mar de Labrador','Labrador Sea','Mar de Labrador','Mer du Labrador'],1],[[48.6,-61.8],['Golfo de São Lourenço','Gulf of St. Lawrence','Golfo de San Lorenzo','Golfe du Saint-Laurent'],2],[[53.2,-80.6],['Baía de James','James Bay','Bahía James','Baie James'],2]];
@@ -292,11 +295,15 @@ async function MLEngine(){
  const DEM='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
  // On the globe, the area past 85° N/S is painted by stretching the outermost pixel row of each raster tile, which
  // shows as radial streaks around the poles. For the top/bottom tile rows, make that edge row uniform before use.
- let SATU=ESRI,DEMU=DEM;
+ let SATU=window.__esriBad?ESRI_LEG:ESRI,DEMU=DEM;
  if(ML.addProtocol&&window.createImageBitmap){
   const edge=async(kind,params,ac)=>{const m=params.url.match(/:\/\/(\d+)\/(\d+)\/(\d+)/),z=+m[1],x=+m[2],y=+m[3],n=2**z;
-   const src=(kind==='sat'?ESRI:DEM).replace('{z}',z).replace('{x}',x).replace('{y}',y);
-   const r=await fetch(src,{signal:ac&&ac.signal});if(!r.ok)throw new Error('HTTP '+r.status);const buf=await r.arrayBuffer();
+   const T=u=>u.replace('{z}',z).replace('{x}',x).replace('{y}',y),key=kind==='sat'&&ESRI!==ESRI_LEG&&!window.__esriBad;
+   let r=await fetch(T(kind==='sat'?(key?ESRI:ESRI_LEG):DEM),{signal:ac&&ac.signal});
+   if(key&&(!r.ok||!/image/.test(r.headers.get('content-type')||''))){window.__esriBad=true;r=await fetch(T(ESRI_LEG),{signal:ac&&ac.signal})}
+   const img=b=>{if(b.byteLength<100)return false;const u=new Uint8Array(b,0,2);return (u[0]===255&&u[1]===216)||(u[0]===137&&u[1]===80)};
+   if(!r.ok)throw new Error('HTTP '+r.status);let buf=await r.arrayBuffer();
+   if(!img(buf)){r=await fetch(r.url,{signal:ac&&ac.signal});buf=r.ok?await r.arrayBuffer():new ArrayBuffer(0);if(!img(buf))throw new Error('bad tile')}
    if(y!==0&&y!==n-1)return {data:buf};
    try{const bmp=await createImageBitmap(new Blob([buf])),W=bmp.width,H=bmp.height,c=document.createElement('canvas');c.width=W;c.height=H;
     const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(bmp,0,0);const im=g.getImageData(0,0,W,H),d=im.data,B=kind==='sat'?28:40;
