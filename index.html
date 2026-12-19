@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <title>Natureza do Canadá</title>
 <meta name="claude:search" content="Mapa interativo profissional do Canadá com satélite, 114 lugares naturais com fotos, 15 ecozonas, roteiros de carro e filtro por mês. A pessoa busca, filtra, toca nos alfinetes, vê a ficha do lugar e o roteiro desenhado na estrada. Visual de app de mapas, com gaveta no celular e painel lateral no computador, em português, inglês e espanhol.">
 <meta name="description" content="Mapa interativo com 114 lugares naturais do Canadá, 15 ecozonas, satélite e roteiros por estrada. Em português, inglês e espanhol.">
@@ -43,9 +43,12 @@ svg{display:block}
 .grab{display:none}
 .brand{display:flex;align-items:center;gap:10px;padding:14px 16px 10px}
 .logo{width:36px;height:36px;border-radius:10px;background:var(--red);display:grid;place-items:center;flex:none}
-.brand h1{font:700 24px/1 "Barlow Condensed",sans-serif;letter-spacing:.2px}
+.brand h1{font:700 24px/1 "Barlow Condensed",sans-serif;letter-spacing:.2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .brand small{display:block;color:var(--mute);font-size:12px;margin-top:3px}
-.brand .bt{flex:1}
+.brand .bt{flex:1;min-width:0}
+/* no browser page zoom on double tap / pinch: the map does its own zooming */
+html,body{touch-action:manipulation}
+#sheet{touch-action:pan-x pan-y}
 .lang{display:flex;background:var(--chip);border-radius:999px;padding:3px}
 .lang button{border:0;background:none;border-radius:999px;font-size:12px;font-weight:700;padding:6px 10px;min-height:32px;color:var(--mute)}
 .lang button[aria-pressed=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px #0003}
@@ -66,6 +69,7 @@ svg{display:block}
  .grab{display:block;padding:8px 0 2px;touch-action:none;cursor:grab}
  .grab span{display:block;width:40px;height:5px;border-radius:3px;background:var(--line);margin:0 auto}
  .brand{padding:6px 16px 8px;touch-action:none}
+ .brand #lang{touch-action:manipulation}
  #body{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
 }
 </style>
@@ -388,15 +392,17 @@ let pinH=[];
 function pinEl(p){const el=document.createElement('div');el.className='pin'+(S.place===p.i?' sel':'');el.style.setProperty('--c',CAT[p.c][0]);
  el.innerHTML=`<svg width="30" height="38" viewBox="0 0 30 38"><path d="M15 37C15 37 2 23.5 2 14a13 13 0 0 1 26 0c0 9.5-13 23-13 23z" fill="${CAT[p.c][0]}" stroke="#fff" stroke-width="2"/><g transform="translate(7.5 6.5) scale(.625)" fill="#fff">${ICON[p.c]}</g></svg><span class="pl"></span>`;
  el.querySelector('.pl').textContent=nm(p);el.setAttribute('role','button');el.setAttribute('aria-label',nm(p));return el}
-function renderPins(){if(!E)return;pinH.forEach(h=>h.remove());pinH=[];
- if(S.route){const seen=new Set();let n=0;for(const s of S.route.stops){const k=s.join(':');if(seen.has(k))continue;seen.add(k);n++;
+let pinSig='';
+function renderPins(){if(!E)return;
+ if(S.route){pinSig='';pinH.forEach(h=>h.remove());pinH=[];const seen=new Set();let n=0;for(const s of S.route.stops){const k=s.join(':');if(seen.has(k))continue;seen.add(k);n++;
    const el=document.createElement('div');el.className='stop';el.textContent=n;el.title=stopName(s);
    pinH.push(E.marker(stopLL(s),el,{anchor:'center',onClick:()=>{if(s[0]==='p')openPlace(s[1],false)}}))}return}
  const vis=PL.filter(visible),z=E.getZoom();let groups;
  if(z>=8.5)groups=vis.map(p=>({m:[p]}));
- else{const R=isMob()?44:50;groups=[];for(const p of vis){const xy=E.project(p.ll);let g=null,bd=R;for(const c of groups){const d=Math.hypot(c.x-xy[0],c.y-xy[1]);if(d<bd){bd=d;g=c}}if(g){g.m.push(p);const k=g.m.length;g.x+=(xy[0]-g.x)/k;g.y+=(xy[1]-g.y)/k}else groups.push({x:xy[0],y:xy[1],m:[p]})}
+ else{const R=isMob()?44:50;groups=[];for(const p of vis){if(E.hidden&&E.hidden(p.ll))continue;const xy=E.project(p.ll);let g=null,bd=R;for(const c of groups){const d=Math.hypot(c.x-xy[0],c.y-xy[1]);if(d<bd){bd=d;g=c}}if(g){g.m.push(p);const k=g.m.length;g.x+=(xy[0]-g.x)/k;g.y+=(xy[1]-g.y)/k}else groups.push({x:xy[0],y:xy[1],m:[p]})}
   // merge clusters whose centres ended up overlapping (bubbles are up to 44 px wide)
   for(let ch=true,it=0;ch&&it<6;it++){ch=false;for(let i=0;i<groups.length;i++)for(let j=i+1;j<groups.length;j++){const A=groups[i],B=groups[j];if(Math.hypot(A.x-B.x,A.y-B.y)<R){const k=A.m.length+B.m.length;A.x=(A.x*A.m.length+B.x*B.m.length)/k;A.y=(A.y*A.m.length+B.y*B.m.length)/k;A.m.push(...B.m);groups.splice(j,1);j--;ch=true}}}}
+ const sig=[L_,S.place,S.base,groups.map(g=>g.m.map(p=>p.i).join(',')).join('|')].join('#');if(sig===pinSig&&pinH.length)return zoomCls();pinSig=sig;pinH.forEach(h=>h.remove());pinH=[];
  for(const g of groups){if(g.m.length===1||g.m.some(p=>p.i===S.place)){for(const p of g.m){const el=pinEl(p);
      pinH.push(E.marker(p.ll,el,{anchor:'bottom',onClick:()=>openPlace(p.i,false),onEnter:()=>hoverIn(p,el),onLeave:()=>hoverOut(p)}))}continue}
   const n=g.m.length,el=document.createElement('div');el.className='clu';el.style.setProperty('--s',(30+Math.min(14,n*1.4))+'px');el.innerHTML='<span>'+n+'</span>';el.title=t().clu(n);
@@ -514,8 +520,8 @@ addEventListener('hashchange',()=>{if(!lock)fromHash()});
 const sheet=$('#sheet');let sheetState='peek';
 function sheetY(s){const h=innerHeight;return s==='full'?Math.round(h*.08):s==='half'?Math.round(h*.5):h-196}
 function setSheet(s){if(!isMob())return;sheetState=s;sheet.style.setProperty('--y',sheetY(s)+'px')}
-{let y0=null,t0=0,base=0,moved=false,fromGrab=false;const start=e=>{if(!isMob())return;if(e.target.closest('button,a,input,select,label'))return;fromGrab=!!e.target.closest('#grab');y0=e.clientY;t0=Date.now();base=sheetY(sheetState);moved=false;sheet.classList.add('drag');e.target.setPointerCapture&&e.target.setPointerCapture(e.pointerId)};
- const move=e=>{if(y0===null)return;const dy=e.clientY-y0;if(Math.abs(dy)>6)moved=true;if(!moved)return;sheet.style.setProperty('--y',Math.max(sheetY('full'),Math.min(innerHeight-120,base+dy))+'px')};
+{let y0=null,t0=0,base=0,moved=false,fromGrab=false;const start=e=>{if(!isMob())return;if(e.target.closest('button,a,input,select,label,#lang'))return;fromGrab=!!e.target.closest('#grab');y0=e.clientY;t0=Date.now();base=sheetY(sheetState);moved=false;sheet.classList.add('drag');e.target.setPointerCapture&&e.target.setPointerCapture(e.pointerId)};
+ const move=e=>{if(y0===null)return;const dy=e.clientY-y0;if(Math.abs(dy)>8)moved=true;if(!moved)return;sheet.style.setProperty('--y',Math.max(sheetY('full'),Math.min(innerHeight-120,base+dy))+'px')};
  const end=e=>{if(y0===null)return;sheet.classList.remove('drag');const dy=e.clientY-y0,v=dy/Math.max(1,Date.now()-t0);y0=null;
   if(!moved){if(fromGrab)setSheet(sheetState==='peek'?'half':sheetState==='half'?'full':'half');return}
   const cur=base+dy,opts=['full','half','peek'].map(s=>[s,Math.abs(sheetY(s)-cur)]).sort((a,b)=>a[1]-b[1]);let s=opts[0][0];if(v>.6)s=sheetState==='full'?'half':'peek';else if(v<-.6)s=sheetState==='peek'?'half':'full';setSheet(s)};
@@ -540,7 +546,10 @@ function legend(){const g=$('#legend');const on=S.showEco&&E&&E.getZoom()<7&&!is
  g.innerHTML=`<button class="lgh" aria-expanded="${!!S.legOpen}"><b>${esc(t().legend)}</b><span>${S.legOpen?'▾':'▸'}</span></button>${S.legOpen?Object.keys(ECO).map(k=>`<button data-le="${k}"><i style="background:${ECO[k][0]}"></i>${esc(ECO[k][1][li()])}</button>`).join(''):''}`}
 $('#legend').addEventListener('click',e=>{if(e.target.closest('.lgh')){S.legOpen=!S.legOpen;legend();return}const b=e.target.closest('[data-le]');if(b)openEco(b.dataset.le)});
 // ---------- language ----------
-function chrome(){document.documentElement.lang=t().lang;document.title=t().title;$('#t-title').textContent=t().title;$('#t-tag').textContent=t().tag;qi.placeholder=t().search;qi.setAttribute('aria-label',t().search);
+function fitTitle(){const h=$('#t-title');h.style.fontSize='';let f=parseFloat(getComputedStyle(h).fontSize)||24;while(h.scrollWidth>h.clientWidth+1&&f>17){f-=1;h.style.fontSize=f+'px'}}
+addEventListener('resize',()=>fitTitle());
+document.addEventListener('gesturestart',e=>{if(!e.target.closest||!e.target.closest('#map'))e.preventDefault()},{passive:false});
+function chrome(){document.documentElement.lang=t().lang;document.title=t().title;$('#t-title').textContent=t().title;requestAnimationFrame(fitTitle);$('#t-tag').textContent=t().tag;qi.placeholder=t().search;qi.setAttribute('aria-label',t().search);
  document.querySelectorAll('#lang button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===L_));$('#splt').textContent=t().loading;lpop();legend()}
 $('#lang').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;L_=b.dataset.l;try{localStorage.setItem('lang',L_)}catch(e){}chrome();E&&E.setLang&&E.setLang(L_);renderPins();cityLabels();
  if(S.place!==null)openPlace(S.place,false);else if(S.city>=0&&S.city!=null)openCity(S.city,false);else if(S.route)openRoute(S.route.id);else if(S.eco)openEco(S.eco);else render()});
@@ -652,10 +661,31 @@ async function MLEngine(){
  const ML=maplibregl,LL=a=>[a[1],a[0]];
  const s=await (await fetch('https://tiles.openfreemap.org/styles/liberty')).json();
  s.projection={type:'globe'};
- s.sources.esri={type:'raster',tiles:[ESRI],tileSize:256,maxzoom:19,attribution:ESRI_ATT};
  const DEM='https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
- s.sources.dem={type:'raster-dem',tiles:[DEM],encoding:'terrarium',tileSize:256,maxzoom:14,attribution:'Terrain: Mapzen/AWS'};
- s.sources.dem3={type:'raster-dem',tiles:[DEM],encoding:'terrarium',tileSize:256,maxzoom:14};
+ // On the globe, the area past 85° N/S is painted by stretching the outermost pixel row of each raster tile, which
+ // shows as radial streaks around the poles. For the top/bottom tile rows, make that edge row uniform before use.
+ let SATU=ESRI,DEMU=DEM;
+ if(ML.addProtocol&&window.createImageBitmap){
+  const edge=async(kind,params,ac)=>{const m=params.url.match(/:\/\/(\d+)\/(\d+)\/(\d+)/),z=+m[1],x=+m[2],y=+m[3],n=2**z;
+   const src=(kind==='sat'?ESRI:DEM).replace('{z}',z).replace('{x}',x).replace('{y}',y);
+   const r=await fetch(src,{signal:ac&&ac.signal});if(!r.ok)throw new Error('HTTP '+r.status);const buf=await r.arrayBuffer();
+   if(y!==0&&y!==n-1)return {data:buf};
+   try{const bmp=await createImageBitmap(new Blob([buf])),W=bmp.width,H=bmp.height,c=document.createElement('canvas');c.width=W;c.height=H;
+    const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(bmp,0,0);const im=g.getImageData(0,0,W,H),d=im.data,B=kind==='sat'?28:40;
+    const fix=(top)=>{const row=k=>top?k:H-1-k;
+     if(kind==='sat'){const C=top?[20,84,101]:[232,236,240];
+      for(let k=0;k<B;k++){const a=k<2?1:1-(k-1)/(B-1),o=row(k)*W*4;for(let i=0;i<W;i++){const p=o+i*4;for(let j=0;j<3;j++)d[p+j]=Math.round(C[j]*a+d[p+j]*(1-a))}}}
+     else{const dec=p=>d[p]*256+d[p+1]+d[p+2]/256-32768,h0=top?-3000:2800;
+      for(let k=0;k<B;k++){const a=k<2?1:1-(k-1)/(B-1),o=row(k)*W*4;for(let i=0;i<W;i++){const p=o+i*4,h=Math.max(-32767,h0*a+dec(p)*(1-a))+32768;
+       d[p]=Math.floor(h/256);d[p+1]=Math.floor(h)%256;d[p+2]=Math.floor((h-Math.floor(h))*256)}}}};
+    if(y===0)fix(true);if(y===n-1)fix(false);g.putImageData(im,0,0);
+    const out=await new Promise(res=>c.toBlob(res,kind==='sat'?'image/jpeg':'image/png',.92));return {data:await out.arrayBuffer()}}
+   catch(_){return {data:buf}}};
+  try{ML.addProtocol('capsat',(p,ac)=>edge('sat',p,ac));ML.addProtocol('capdem',(p,ac)=>edge('dem',p,ac));SATU='capsat://{z}/{x}/{y}';DEMU='capdem://{z}/{x}/{y}'}catch(_){}
+ }
+ s.sources.esri={type:'raster',tiles:[SATU],tileSize:256,maxzoom:19,attribution:ESRI_ATT};
+ s.sources.dem={type:'raster-dem',tiles:[DEMU],encoding:'terrarium',tileSize:256,maxzoom:14,attribution:'Terrain: Mapzen/AWS'};
+ s.sources.dem3={type:'raster-dem',tiles:[DEMU],encoding:'terrarium',tileSize:256,maxzoom:14};
  const ti=s.layers.findIndex(l=>l['source-layer']==='transportation'||l['source-layer']==='aeroway');
  s.layers.splice(ti,0,{id:'hillshade',type:'hillshade',source:'dem',paint:{'hillshade-exaggeration':.3,'hillshade-shadow-color':'#5a6b5a'}},{id:'sat',type:'raster',source:'esri',paint:{'raster-opacity':S.base==='sat'?1:0,'raster-opacity-transition':{duration:650},'raster-fade-duration':260,'raster-saturation':.08,'raster-contrast':.04}});
  const mob=isMob(),cb=mob?CANM:CANB;
@@ -734,8 +764,9 @@ async function MLEngine(){
  const pad=b=>({top:0,left:0,right:0,bottom:b||0});
  return {name:'maplibre',has3d:true,
   getZoom:()=>map.getZoom(),project:ll=>{const p=map.project(LL(ll));return [p.x,p.y]},
+  hidden:ll=>{try{const tr=map.transform;return !!(tr.isLocationOccluded&&tr.isLocationOccluded(new ML.LngLat(ll[1],ll[0])))}catch(_){return false}},
   marker(ll,el,o){el.addEventListener('click',e=>{pinClickAt=Date.now();e.stopPropagation();o.onClick&&o.onClick()});if(o.onEnter){el.addEventListener('mouseenter',o.onEnter);el.addEventListener('mouseleave',o.onLeave)}
-   const m=new ML.Marker({element:el,anchor:o.anchor}).setLngLat(LL(ll)).addTo(map);return {remove:()=>m.remove()}},
+   const m=new ML.Marker({element:el,anchor:o.anchor,opacityWhenCovered:'0'}).setLngLat(LL(ll)).addTo(map);return {remove:()=>m.remove()}},
   flyTo(ll,z,o={}){map.flyTo({center:LL(ll),zoom:z,offset:[0,-(o.bottom||0)/2],pitch:o.pitch??map.getPitch(),duration:1400,essential:true})},
   panTo(ll,o={}){map.easeTo({center:LL(ll),offset:[0,-(o.bottom||0)/2],duration:600})},
   fit(b,o={}){const p=o.pad||40,m=isMob(),c=cam([LL(b[0]),LL(b[1])],{top:p+(m?56:20),left:p+(m?56:0),right:p+(m?56:50),bottom:p+(o.bottom||0)});if(c)map.flyTo({...c,zoom:Math.min(c.zoom,o.maxZoom||13),duration:1000,essential:true})},
@@ -1018,7 +1049,7 @@ qi.addEventListener('keydown',e=>{const rows=[...body.querySelectorAll('.row')];
 chrome();render();
 (async()=>{S.online=await probe();const gl=hasGL();
  try{E=(S.online&&gl)?await MLEngine():await LFEngine()}catch(err){console.error(err);try{window.__mlMap&&window.__mlMap.remove()}catch(_){}window.__mlMap=null;const m=$('#map');m.innerHTML='';m.className=m.className.replace(/\bmaplibregl\S*/g,'').trim();E=await LFEngine()}
- S.engine=E.name;E.on('zoomend',()=>{renderPins();legend();zoomCls();cityLabels()});E.on('moveend',()=>{cityLabels('move');wxChip()});E.on('mapclick',k=>{hoverOff();$('#lpop').classList.remove('open');if(k&&E.getZoom()<7&&S.showEco&&S.tab==='eco'&&S.place===null&&S.city==null&&!S.route)openEco(String(k));else{if(S.eco){S.eco=null;E.setEco(S);if(S.tab==='eco')render()}if(isMob()&&sheetState!=='peek')setSheet('peek')}});
+ S.engine=E.name;E.on('zoomend',()=>{renderPins();legend();zoomCls();cityLabels()});E.on('moveend',()=>{cityLabels('move');wxChip();if(E.getZoom()<8.5&&!S.route)renderPins()});E.on('mapclick',k=>{hoverOff();$('#lpop').classList.remove('open');if(k&&E.getZoom()<7&&S.showEco&&S.tab==='eco'&&S.place===null&&S.city==null&&!S.route)openEco(String(k));else{if(S.eco){S.eco=null;E.setEco(S);if(S.tab==='eco')render()}if(isMob()&&sheetState!=='peek')setSheet('peek')}});
  E.setBase(S.base);E.setEco(S);lpop();legend();renderPins();zoomCls();lazyThumbs();cityLabels();wxChip();
  await (E&&E.ready?Promise.race([E.ready(),new Promise(r=>setTimeout(r,3600))]):Promise.resolve());$('#splash').classList.add('out');setSheet('peek');fromHash();prefetchThumbs()})();
 }
