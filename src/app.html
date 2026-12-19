@@ -386,7 +386,7 @@ function pinEl(p){const el=document.createElement('div');el.className='pin'+(S.p
 function renderPins(){if(!E||!E.setPins)return;
  const F=(p,x)=>({type:'Feature',properties:{i:p.i,c:p.c,n:nm(p),r:p.i,...x},geometry:{type:'Point',coordinates:[p.ll[1],p.ll[0]]}});
  const FC=a=>({type:'FeatureCollection',features:a});
- const h={onPlace:i=>openPlace(i,E.getZoom()<6),onCluster:b=>E.fit(b,{pad:50,bottom:sheetPad(),maxZoom:Math.min(E.getZoom()+4,11)}),onHover:(i,r)=>hoverIn(PL[i],{getBoundingClientRect:()=>r}),onLeave:()=>{if(hovK)hoverOut(hovK)}};
+ const h={onPlace:i=>openPlace(i,E.getZoom()<6),onCluster:b=>E.fit(b,{pad:40,bottom:isMob()?Math.max(0,innerHeight-sheetY(sheetState)):0,maxZoom:Math.min(E.getZoom()+4,11)}),onHover:(i,r)=>hoverIn(PL[i],{getBoundingClientRect:()=>r}),onLeave:()=>{if(hovK)hoverOut(hovK)}};
  if(S.route){const seen=new Set(),st=[];let n=0;for(const s of S.route.stops){const k=s.join(':');if(seen.has(k))continue;seen.add(k);n++;const ll=stopLL(s);
    st.push({type:'Feature',properties:{n:String(n),i:s[0]==='p'?s[1]:-1},geometry:{type:'Point',coordinates:[ll[1],ll[0]]}})}
   E.setPins({...h,stops:FC(st),sel:null});zoomCls();return}

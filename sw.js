@@ -1,6 +1,6 @@
 // Natureza do Canadá service worker: app opens instantly and works without signal for what was already seen.
-const V='39dfc317fc',APP='app-'+V,RT='rt-v1',BASE="/natureza-do-canada/";
-const PRE=[BASE,BASE+'assets/app.59e58f842a.css',BASE+'assets/app.b27f98361e.js',BASE+'manifest.webmanifest',BASE+'favicon.png',BASE+'icon-192.png'];
+const V='ca62e3a918',APP='app-'+V,RT='rt-v1',BASE="/natureza-do-canada/";
+const PRE=[BASE,BASE+'assets/app.59e58f842a.css',BASE+'assets/app.3be6ff1a5e.js',BASE+'manifest.webmanifest',BASE+'favicon.png',BASE+'icon-192.png'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(APP).then(c=>c.addAll(PRE)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('app-')&&k!==APP).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 // third-party content that may be kept for offline use (map style, vector tiles, fonts, elevation, photos, map library).
