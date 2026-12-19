@@ -205,6 +205,7 @@ sm.append('</urlset>')
 open(f'{OUT}/sitemap.xml', 'w').write('\n'.join(sm))
 open(f'{OUT}/robots.txt', 'w').write(f'User-agent: *\nAllow: /\nSitemap: {SITE}sitemap.xml\n')
 open(f'{OUT}/.nojekyll', 'w').write('')
+for f in ['google0f544ae56b141e22.html']: shutil.copy(f, f'{OUT}/{f}')  # Google Search Console ownership (keep it)
 for f in ['og.jpg']:
     if os.path.exists(f'site/{f}'): shutil.copy(f'site/{f}', f'{OUT}/{f}')
 # ---------- installable app (PWA) ----------
