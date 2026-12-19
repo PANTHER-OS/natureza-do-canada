@@ -150,11 +150,15 @@ async function MLEngine(){
   if(matchMedia('(hover:hover) and (pointer:fine)').matches){let raf=0;
    map.on('mousemove',ev=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=0;if(!pinsOn||map.isMoving())return;const f=map.queryRenderedFeatures(ev.point,{layers:['pl-hov','pl-sel','pl-pin']})[0];hover(f&&f.properties.i!=null?+f.properties.i:null)})});
    map.getCanvas().addEventListener('mouseleave',()=>hover(null));map.on('movestart',()=>hover(null))}}
+ // the selected place's name goes to whichever side of the pin has room (never under the right-hand buttons)
+ function selSide(){if(!pinsOn||selI==null||selI<0||!PL[selI])return;const p=map.project(LL(PL[selI].ll)),W=map.getContainer().clientWidth,right=p.x>W-200;
+  if(right!==selSide.r){selSide.r=right;map.setLayoutProperty('pl-sel','text-anchor',right?'right':'left');map.setLayoutProperty('pl-sel','text-offset',right?[-1.35,-1.75]:[1.35,-1.75])}}
+ map.on('moveend',selSide);
  async function setPins(o){await pinsReady;setupPins();pinH=o;
   map.getSource('pl').setData(o.fc||EMPTY);map.getSource('pl-all').setData(o.all||EMPTY);const one=o.one||EMPTY;map.getSource('pl-one').setData(one);map.getSource('stops').setData(o.stops||EMPTY);
   const s=o.sel==null?-1:o.sel;if(s!==selI){selI=s;if(s>=0){map.setPaintProperty('pl-sel','icon-translate-transition',{duration:0,delay:0});map.setPaintProperty('pl-sel','icon-translate',[0,-16]);
     requestAnimationFrame(()=>requestAnimationFrame(()=>{map.setPaintProperty('pl-sel','icon-translate-transition',{duration:420,delay:0});map.setPaintProperty('pl-sel','icon-translate',[0,0])}))}}
-  hovI=null;map.setFilter('pl-hov',['==',['get','i'],-1]);map.setFilter('pl-pin',['!',['has','point_count']]);for(const id of PINLAY)map.setLayoutProperty(id,'visibility',o.stops?'none':'visible')}
+  hovI=null;map.setFilter('pl-hov',['==',['get','i'],-1]);map.setFilter('pl-pin',['!',['has','point_count']]);selSide();for(const id of PINLAY)map.setLayoutProperty(id,'visibility',o.stops?'none':'visible')}
  const pad=b=>({top:0,left:0,right:0,bottom:b||0});
  return {name:'maplibre',has3d:true,setPins,
   getZoom:()=>map.getZoom(),project:ll=>{const p=map.project(LL(ll));return [p.x,p.y]},

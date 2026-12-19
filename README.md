@@ -1,6 +1,6 @@
 # Natureza do Canadá
 
-Mapa interativo da natureza do Canadá: 123 lugares naturais (com quase todos os parques nacionais), as 15 ecozonas oficiais, 6 roteiros de carro e busca de cidades, vilas e bairros. Em português, inglês, espanhol e francês.
+Mapa interativo da natureza do Canadá: 127 lugares naturais (com todos os parques nacionais em terra), as 15 ecozonas oficiais, 6 roteiros de carro e busca de cidades, vilas e bairros. Em português, inglês, espanhol e francês.
 
 Site: https://panther-os.github.io/natureza-do-canada/
 
