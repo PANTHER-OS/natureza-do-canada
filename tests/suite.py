@@ -15,7 +15,9 @@ async def run(p,engine,mobile):
     pg=await ctx.new_page();errs=[]
     pg.on('pageerror',lambda e:any(n in str(e) for n in NOISE) or errs.append('PAGEERROR '+str(e)[:200]))
     pg.on('console',lambda m:m.type=='error' and not any(n in m.text for n in NOISE) and errs.append(m.text[:200]))
-    await pg.goto(B);await pg.wait_for_timeout(10000)
+    await pg.goto(B)
+    try: await pg.wait_for_function("window.__mlMap&&__mlMap.getLayer('pl-clu')&&__mlMap.queryRenderedFeatures({layers:['pl-clu']}).length>0",timeout=30000)
+    except Exception: pass
     st=await pg.evaluate("({map:!!document.querySelector('.maplibregl-canvas'),pins:!!(window.__mlMap&&__mlMap.getLayer('pl-pin')),clu:window.__mlMap?__mlMap.queryRenderedFeatures({layers:['pl-clu']}).length:0,splash:document.querySelector('#splash').classList.contains('out')})")
     check(f'{tag} map+pins+clusters load',st['map'] and st['pins'] and st['clu']>0 and st['splash'],st)
     # deep link and title
