@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://panther-os.github.io/natureza-do-canada/sitemap.xml

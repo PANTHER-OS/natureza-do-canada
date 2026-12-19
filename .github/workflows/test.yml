@@ -1,0 +1,17 @@
+name: Testes (Chrome e Safari/WebKit)
+on: [push, workflow_dispatch]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install playwright && python -m playwright install --with-deps chromium webkit
+      - name: Servir o site como no GitHub Pages
+        run: |
+          mkdir -p /tmp/www && ln -s "$GITHUB_WORKSPACE" /tmp/www/natureza-do-canada
+          cd /tmp/www && nohup python -m http.server 8780 >/dev/null 2>&1 &
+          sleep 2
+      - run: python tests/suite.py http://localhost:8780/natureza-do-canada/
